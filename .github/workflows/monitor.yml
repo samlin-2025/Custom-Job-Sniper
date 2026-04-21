@@ -41,7 +41,10 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Install Playwright Chromium
-        run: playwright install chromium --with-deps
+    run: |
+    playwright install chromium
+    playwright install-deps chromium || true
+    sudo apt-get install -y libasound2t64 || true
 
       # ── 4. Restore state.json from cache ──────────────────────
       # state.json tracks which jobs we've already seen.
