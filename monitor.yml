@@ -1,0 +1,92 @@
+name: Job Monitor
+
+on:
+  schedule:
+    # Runs every 15 minutes
+    # Note: GitHub Actions has ~1 min jitter on scheduled runs
+    - cron: "*/15 * * * *"
+
+  # Also allow manual trigger from the Actions tab
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode"
+        required: false
+        default: "normal"
+        type: choice
+        options:
+          - normal
+          - dry-run
+          - baseline
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # ── 1. Checkout ────────────────────────────────────────────
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # ── 2. Python ─────────────────────────────────────────────
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # ── 3. Dependencies ───────────────────────────────────────
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install chromium --with-deps
+
+      # ── 4. Restore state.json from cache ──────────────────────
+      # state.json tracks which jobs we've already seen.
+      # We cache it so it persists across runs without a database.
+      - name: Restore job state cache
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          # Key changes daily so cache is always "fresh enough"
+          # but we restore from any previous key if today's doesn't exist
+          key: job-state-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            job-state-${{ runner.os }}-
+
+      # ── 5. Inject Discord webhook from secret ─────────────────
+      # Set DISCORD_WEBHOOK in your repo → Settings → Secrets → Actions
+      - name: Inject webhook into config
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          python3 - <<'PYEOF'
+          import yaml, os
+          webhook = os.environ.get("DISCORD_WEBHOOK", "")
+          with open("config.yaml") as f:
+              cfg = yaml.safe_load(f)
+          cfg["notify"]["discord_webhook"] = webhook
+          with open("config.yaml", "w") as f:
+              yaml.dump(cfg, f, default_flow_style=False, allow_unicode=True)
+          print(f"Webhook injected ({'set' if webhook else 'EMPTY — alerts will be silent'})")
+          PYEOF
+
+      # ── 6. Run monitor ────────────────────────────────────────
+      - name: Run monitor
+        run: |
+          MODE="${{ github.event.inputs.mode || 'normal' }}"
+          if   [ "$MODE" = "dry-run"  ]; then python3 monitor.py --dry-run
+          elif [ "$MODE" = "baseline" ]; then python3 monitor.py --baseline
+          else                                python3 monitor.py
+          fi
+
+      # ── 7. Save updated state.json ────────────────────────────
+      # Always save even if monitor errored (partial state is better than none)
+      - name: Save job state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: job-state-${{ runner.os }}-${{ github.run_id }}

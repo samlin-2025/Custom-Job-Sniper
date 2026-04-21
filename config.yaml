@@ -1,0 +1,59 @@
+# Job Monitor Configuration
+# ─────────────────────────────────────────────────────────────
+# Notification settings
+# ─────────────────────────────────────────────────────────────
+notify:
+  discord_webhook: ""        # paste your Discord webhook URL here
+  email: ""                  # optional: your email (leave blank to skip)
+
+# ─────────────────────────────────────────────────────────────
+# Keyword filter — only alert if job title contains one of these
+# (case-insensitive). Leave empty [] to get ALL new jobs.
+# ─────────────────────────────────────────────────────────────
+keywords:
+  - intern
+  - internship
+  - co-op
+  - new grad
+  - university
+
+# ─────────────────────────────────────────────────────────────
+# Companies to monitor
+# ─────────────────────────────────────────────────────────────
+companies:
+
+  # --- Greenhouse (clean JSON API, no scraping needed) --------
+  - name: Tenstorrent
+    ats: greenhouse
+    slug: tenstorrent
+
+  - name: Tenstorrent University
+    ats: greenhouse
+    slug: tenstorrentuniversity
+
+  - name: Groq
+    ats: greenhouse
+    slug: groq
+
+  - name: Cerebras
+    ats: greenhouse
+    slug: cerebrassystems
+
+  # --- Workday (HTML scraping) ---------------------------------
+  - name: Ambarella
+    ats: workday
+    url: "https://ambarella.wd108.myworkdayjobs.com/Ambarella"
+
+  # --- Custom career page (HTML scraping) ---------------------
+  # Uncomment and fill in once we confirm their ATS:
+  # - name: d-Matrix
+  #   ats: custom
+  #   url: "https://www.d-matrix.ai/careers"
+
+  # - name: Etched
+  #   ats: custom
+  #   url: "https://www.etched.com/careers"
+
+  # - name: Apple Silicon
+  #   ats: workday
+  #   url: "https://jobs.apple.com/en-us/search?team=silicon-engineering"
